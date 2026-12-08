@@ -7,7 +7,8 @@
 ## 技术要点
 
 - Three.js 0.170.0（importmap + ES Module）
-- 分层圆锥树体 + 螺旋彩灯（自定义 ShaderMaterial 闪烁）
+- 连续起伏的 LatheGeometry 树冠 + 程序化松针纹理（CanvasTexture + bumpMap）+ 2800 簇实例化松针
+- 螺旋彩灯（自定义 ShaderMaterial 闪烁）
 - UnrealBloomPass 辉光后处理
 - OrbitControls 交互、Clock 动画循环、窗口自适应
 
