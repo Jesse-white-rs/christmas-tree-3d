@@ -181,6 +181,76 @@
     }
     tree.add(tufts);
 
+    // === 枝头积雪：只落在每层枝条的上沿 ===
+    const SNOW_CLUMPS = 520;
+    const snowCaps = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.1, 7, 5),
+      new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 1, emissive: 0x223344, emissiveIntensity: 0.08 }),
+      SNOW_CLUMPS
+    );
+    for (let i = 0; i < SNOW_CLUMPS; i++) {
+      const ridge = (Math.floor(Math.random() * 6) * 2 + 1) / 12;
+      const t = THREE.MathUtils.clamp(ridge + (Math.random() - 0.5) * 0.055, 0.02, 0.98);
+      const y = 0.55 + t * 5.1;
+      const a = Math.random() * Math.PI * 2;
+      const r = treeRadius(t) + 0.06;
+      dummy.position.set(Math.cos(a) * r, y + 0.05, Math.sin(a) * r);
+      dummy.quaternion.setFromUnitVectors(up,
+        new THREE.Vector3(Math.cos(a) * 0.7, 0.7, Math.sin(a) * 0.7).normalize());
+      const s = 0.6 + Math.random() * 0.9;
+      dummy.scale.set(s, s * 0.42, s);
+      dummy.updateMatrix();
+      snowCaps.setMatrixAt(i, dummy.matrix);
+    }
+    tree.add(snowCaps);
+
+    // === 松果：带鳞片纹理的小圆锥 ===
+    function pineconeTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5a381c';
+      ctx.fillRect(0, 0, 128, 128);
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          const x = col * 16 + (row % 2) * 8;
+          const y = row * 15;
+          ctx.fillStyle = Math.random() > 0.45 ? '#8b5a2b' : '#6b4423';
+          ctx.beginPath();
+          ctx.ellipse(x, y, 8, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(30,16,6,.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const CONE_COUNT = 30;
+    const pinecones = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.13, 0.36, 9),
+      new THREE.MeshStandardMaterial({ map: pineconeTexture(), roughness: 1, flatShading: true }),
+      CONE_COUNT
+    );
+    const down = new THREE.Vector3(0, -1, 0);
+    const coneShades = [0xffffff, 0xd9b48a, 0xc79a6b].map(c => new THREE.Color(c));
+    for (let i = 0; i < CONE_COUNT; i++) {
+      const t = 0.12 + Math.random() * 0.78;
+      const y = 0.55 + t * 5.1;
+      const a = Math.random() * Math.PI * 2;
+      const r = treeRadius(t) + 0.16;
+      dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      dummy.quaternion.setFromUnitVectors(down,
+        new THREE.Vector3(Math.cos(a) * 0.45, -1, Math.sin(a) * 0.45).normalize());
+      dummy.scale.setScalar(0.75 + Math.random() * 0.6);
+      dummy.updateMatrix();
+      pinecones.setMatrixAt(i, dummy.matrix);
+      pinecones.setColorAt(i, coneShades[Math.floor(Math.random() * coneShades.length)]);
+    }
+    tree.add(pinecones);
+
     const N = 650;
     const pos = new Float32Array(N * 3);
     const col = new Float32Array(N * 3);
@@ -270,6 +340,13 @@
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.01;
     scene.add(halo);
+    const groundSnow = new THREE.Mesh(
+      new THREE.CircleGeometry(4.6, 64),
+      new THREE.MeshBasicMaterial({ color: 0xeaf3ff, transparent: true, opacity: 0.12, depthWrite: false })
+    );
+    groundSnow.rotation.x = -Math.PI / 2;
+    groundSnow.position.y = 0.012;
+    scene.add(groundSnow);
 
     const S = 1100;
     const snowPos = new Float32Array(S * 3);
