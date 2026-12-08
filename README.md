@@ -2,7 +2,7 @@
 
 一棵用 Three.js 制作的可交互圣诞树：彩灯闪烁、星星旋转、雪花飘落，支持拖拽旋转、滚轮缩放，还能输入名字生成专属祝福。
 
-在线地址：https://Jesse-white-rs.github.io/christmas-tree-3d/
+在线地址：https://jesse-white-rs.github.io/christmas-tree-3d/
 
 ## 技术要点
 
