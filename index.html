@@ -90,11 +90,12 @@
     controls.autoRotateSpeed = 0.6;
 
     // === 灯光 ===
-    scene.add(new THREE.AmbientLight(0x88aaff, 0.35));
-    const warm = new THREE.PointLight(0xffd9a0, 30, 25);
+    scene.add(new THREE.HemisphereLight(0xa8ccff, 0x0a1a12, 0.55));
+    scene.add(new THREE.AmbientLight(0x88aaff, 0.2));
+    const warm = new THREE.PointLight(0xffd9a0, 26, 25);
     warm.position.set(0, 4, 2);
     scene.add(warm);
-    const rim = new THREE.DirectionalLight(0x6699ff, 1.1);
+    const rim = new THREE.DirectionalLight(0x6699ff, 1.0);
     rim.position.set(-4, 6, -5);
     scene.add(rim);
 
@@ -109,15 +110,76 @@
     trunk.position.y = 0.55;
     tree.add(trunk);
 
-    const greens = [0x0d4d3a, 0x105c43, 0x0a4534];
-    for (let i = 0; i < 6; i++) {
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(2.9 - i * 0.42, 1.35, 40, 1),
-        new THREE.MeshStandardMaterial({ color: greens[i % 3], roughness: 0.85, flatShading: true })
-      );
-      cone.position.y = 1.05 + i * 0.78;
-      tree.add(cone);
+    // 连续起伏的树冠轮廓：六个柔和的枝条层级，避免硬边圆锥
+    const treeRadius = t =>
+      2.98 * Math.pow(Math.max(0, 1 - t), 0.92) *
+      (0.86 + 0.14 * ((Math.sin(t * Math.PI * 12 - Math.PI / 2) + 1) / 2));
+
+    // 程序化松针纹理：细密短笔触，平铺在树冠表面
+    function needleTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1b5b44';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 3200; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const len = 4 + Math.random() * 11;
+        ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(170,220,180,.26)' : 'rgba(0,20,10,.32)';
+        ctx.lineWidth = 0.6 + Math.random() * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 3, y + len);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(10, 4);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
     }
+    const foliageMap = needleTexture();
+    const profile = [];
+    for (let i = 0; i <= 140; i++) {
+      const t = i / 140;
+      profile.push(new THREE.Vector2(Math.max(0.04, treeRadius(t)), 0.55 + t * 5.1));
+    }
+    tree.add(new THREE.Mesh(
+      new THREE.LatheGeometry(profile, 96),
+      new THREE.MeshStandardMaterial({
+        map: foliageMap,
+        bumpMap: foliageMap,
+        bumpScale: 0.055,
+        roughness: 0.92,
+        metalness: 0
+      })
+    ));
+
+    // 数千簇松针，打破光滑边缘，呈现蓬松的针叶质感
+    const TUFT_COUNT = 2800;
+    const tufts = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.075, 0.42, 5, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }),
+      TUFT_COUNT
+    );
+    const dummy = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    const shades = [0x0d3427, 0x124634, 0x18533e, 0x1d6048, 0x0a2c21].map(c => new THREE.Color(c));
+    for (let i = 0; i < TUFT_COUNT; i++) {
+      const t = Math.random();
+      const y = 0.58 + t * 5.05;
+      const a = Math.random() * Math.PI * 2;
+      const r = treeRadius(t) + 0.02;
+      dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      dummy.quaternion.setFromUnitVectors(up,
+        new THREE.Vector3(Math.cos(a) * 0.85, 0.5, Math.sin(a) * 0.85).normalize());
+      dummy.scale.setScalar(0.65 + Math.random() * 0.8);
+      dummy.updateMatrix();
+      tufts.setMatrixAt(i, dummy.matrix);
+      tufts.setColorAt(i, shades[Math.floor(Math.random() * shades.length)]);
+    }
+    tree.add(tufts);
 
     const N = 650;
     const pos = new Float32Array(N * 3);
@@ -126,8 +188,8 @@
     const palette = [0xff3b30, 0xffcc33, 0x34c759, 0x00c7ff, 0xffffff].map(c => new THREE.Color(c));
     for (let i = 0; i < N; i++) {
       const t = i / N;
-      const y = 0.9 + t * 4.6;
-      const r = 2.85 * (1 - (y - 0.9) / 4.85) + 0.08;
+      const y = 0.75 + t * 4.8;
+      const r = treeRadius((y - 0.55) / 5.1) + 0.22;
       const a = t * Math.PI * 2 * 11 + (Math.random() - 0.5) * 0.35;
       pos.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3);
       const c = palette[Math.floor(Math.random() * palette.length)];
@@ -225,7 +287,7 @@
     // === 后处理：辉光 ===
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.85, 0.55, 0.18));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.5, 0.35));
     composer.addPass(new OutputPass());
 
     // === 交互 ===
